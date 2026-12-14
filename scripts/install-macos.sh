@@ -13,6 +13,11 @@ fi
 
 "$ROOT_DIR/scripts/build-macos.sh"
 
+if [[ ! -w "$APPS_DIR" ]]; then
+    APPS_DIR="$HOME/Applications"
+    mkdir -p "$APPS_DIR"
+fi
+
 echo "==> Installing BoGoTiengViet.app to $APPS_DIR..."
 pkill -x BoGoTiengViet || true
 rm -rf "$APPS_DIR/BoGoTiengViet.app"

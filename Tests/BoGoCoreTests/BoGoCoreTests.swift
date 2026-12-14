@@ -1,3 +1,4 @@
+#if canImport(XCTest)
 import XCTest
 @testable import BoGoShared
 
@@ -126,3 +127,4 @@ final class BoGoCoreTests: XCTestCase {
         XCTAssertEqual(engine.escapeToRaw(), .replace(backspaces: 4, text: "dduowcj"))
     }
 }
+#endif
