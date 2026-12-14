@@ -1,0 +1,33 @@
+name: macOS Build & Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  c-core-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run C11 Core Tests (ASan/UBSan)
+        run: make test
+
+  macos-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & Package macOS Apps
+        run: ./scripts/build-macos.sh
+      - name: Archive Release Zips
+        run: |
+          cd dist
+          zip -r BoGoTiengViet-macOS.zip BoGoTiengViet.app
+          zip -r BoGoTiengVietIM-macOS.zip BoGoTiengVietIM.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoGoTiengViet-macOS
+          path: |
+            dist/BoGoTiengViet-macOS.zip
+            dist/BoGoTiengVietIM-macOS.zip

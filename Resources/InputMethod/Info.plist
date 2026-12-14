@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>BoGoTiengVietIM</string>
+    <key>CFBundleIdentifier</key>
+    <string>vn.potatoman.inputmethod.BoGoTiengVietIM</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>BoGoTiengViet</string>
+    <key>CFBundleDisplayName</key>
+    <string>BoGoTiengViet (Telex)</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSBackgroundOnly</key>
+    <true/>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>InputMethodConnectionName</key>
+    <string>BoGoTiengVietIM_Connection</string>
+    <key>InputMethodServerControllerClass</key>
+    <string>BoGoIMInputController</string>
+    <key>tsInputMethodCharacterRepertoireKey</key>
+    <array>
+        <string>Latn</string>
+    </array>
+    <key>TISIntendedLanguage</key>
+    <string>vi</string>
+    <key>ComponentInputModeDict</key>
+    <dict>
+        <key>tsInputModeListKey</key>
+        <dict>
+            <key>vn.potatoman.inputmethod.BoGoTiengVietIM.telex</key>
+            <dict>
+                <key>TISInputSourceID</key>
+                <string>vn.potatoman.inputmethod.BoGoTiengVietIM.telex</string>
+                <key>TISIntendedLanguage</key>
+                <string>vi</string>
+                <key>tsInputModeDefaultStateKey</key>
+                <true/>
+                <key>tsInputModeIsVisibleKey</key>
+                <true/>
+                <key>tsInputModePrimaryInScriptKey</key>
+                <true/>
+                <key>tsInputModeScriptKey</key>
+                <string>smRoman</string>
+            </dict>
+        </dict>
+        <key>tsVisibleInputModeOrderedArrayKey</key>
+        <array>
+            <string>vn.potatoman.inputmethod.BoGoTiengVietIM.telex</string>
+        </array>
+    </dict>
+</dict>
+</plist>
