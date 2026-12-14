@@ -148,13 +148,19 @@ private final class PlaygroundTextView: NSTextView {
     }
 }
 
+public final class PlaygroundViewModel: ObservableObject {
+    @Published public var sampleToRun: String? = nil
+    @Published public var rawWord: String = ""
+    @Published public var composedWord: String = ""
+    @Published public var lastAction: String = "Ready"
+    @Published public var clearCounter: Int = 0
+
+    public init() {}
+}
+
 private struct PlaygroundEditorRepresentable: NSViewRepresentable {
     @ObservedObject var settings: BoGoSettings
-    @Binding var sampleToRun: String?
-    @Binding var rawWord: String
-    @Binding var composedWord: String
-    @Binding var lastAction: String
-    @Binding var clearCounter: Int
+    @ObservedObject var model: PlaygroundViewModel
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -180,17 +186,17 @@ private struct PlaygroundEditorRepresentable: NSViewRepresentable {
         tv.isAutomaticSpellingCorrectionEnabled = false
         tv.font = NSFont.monospacedSystemFont(ofSize: 14, weight: .regular)
         tv.settings = settings
-        tv.onTelemetryUpdate = { raw, composed, action in
+        tv.onTelemetryUpdate = { [weak model] raw, composed, action in
             DispatchQueue.main.async {
-                rawWord = raw
-                composedWord = composed
-                lastAction = action
+                model?.rawWord = raw
+                model?.composedWord = composed
+                model?.lastAction = action
             }
         }
         tv.autoresizingMask = [.width]
         scroll.documentView = tv
         context.coordinator.textView = tv
-        context.coordinator.lastClearCounter = clearCounter
+        context.coordinator.lastClearCounter = model.clearCounter
         return scroll
     }
 
@@ -199,18 +205,20 @@ private struct PlaygroundEditorRepresentable: NSViewRepresentable {
         tv.settings = settings
         tv.syncLocalEngine()
 
-        if context.coordinator.lastClearCounter != clearCounter {
-            context.coordinator.lastClearCounter = clearCounter
+        if context.coordinator.lastClearCounter != model.clearCounter {
+            context.coordinator.lastClearCounter = model.clearCounter
             tv.string = ""
-            rawWord = ""
-            composedWord = ""
-            lastAction = "Cleared"
+            DispatchQueue.main.async {
+                model.rawWord = ""
+                model.composedWord = ""
+                model.lastAction = "Cleared"
+            }
         }
 
-        if let sample = sampleToRun {
+        if let sample = model.sampleToRun {
             DispatchQueue.main.async {
+                model.sampleToRun = nil
                 tv.replaySample(keys: sample)
-                sampleToRun = nil
             }
         }
     }
@@ -223,11 +231,7 @@ private struct PlaygroundEditorRepresentable: NSViewRepresentable {
 
 public struct LivePlaygroundView: View {
     @ObservedObject var settings: BoGoSettings
-    @State private var sampleToRun: String?
-    @State private var rawWord: String = ""
-    @State private var composedWord: String = ""
-    @State private var lastAction: String = "Ready"
-    @State private var clearCounter: Int = 0
+    @ObservedObject var model: PlaygroundViewModel
 
     private let samples: [(title: String, keys: String)] = [
         ("Smart W + URLs", "vaof web www.apple.com xem view mowis va wifi "),
@@ -236,8 +240,9 @@ public struct LivePlaygroundView: View {
         ("Vietnamese nơ/mơ/bơ", "cais now , uwowcs mow , quar bow , coo ddown ")
     ]
 
-    public init(settings: BoGoSettings) {
+    public init(settings: BoGoSettings, model: PlaygroundViewModel) {
         self.settings = settings
+        self.model = model
     }
 
     public var body: some View {
@@ -253,12 +258,12 @@ public struct LivePlaygroundView: View {
                 HStack(spacing: 8) {
                     ForEach(samples, id: \.title) { sample in
                         Button(sample.title) {
-                            sampleToRun = sample.keys
+                            model.sampleToRun = sample.keys
                         }
                         .buttonStyle(.bordered)
                     }
                     Button("Clear") {
-                        clearCounter += 1
+                        model.clearCounter += 1
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -266,19 +271,15 @@ public struct LivePlaygroundView: View {
 
             PlaygroundEditorRepresentable(
                 settings: settings,
-                sampleToRun: $sampleToRun,
-                rawWord: $rawWord,
-                composedWord: $composedWord,
-                lastAction: $lastAction,
-                clearCounter: $clearCounter
+                model: model
             )
             .frame(minHeight: 160)
 
             HStack(spacing: 16) {
-                Label("Raw: \(rawWord.isEmpty ? "—" : rawWord)", systemImage: "keyboard")
-                Label("Composed: \(composedWord.isEmpty ? "—" : composedWord)", systemImage: "character.textbox")
+                Label("Raw: \(model.rawWord.isEmpty ? "—" : model.rawWord)", systemImage: "keyboard")
+                Label("Composed: \(model.composedWord.isEmpty ? "—" : model.composedWord)", systemImage: "character.textbox")
                 Spacer()
-                Text(lastAction)
+                Text(model.lastAction)
                     .foregroundColor(.secondary)
             }
             .font(.caption.monospaced())

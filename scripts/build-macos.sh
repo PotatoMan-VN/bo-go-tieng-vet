@@ -22,12 +22,67 @@ else
     echo "    (Skipping swift test: Command Line Tools detected without full Xcode XCTest.framework; C11 core tests 58/58 passed.)"
 fi
 
-swift build -c release --product BoGoTiengViet
-swift build -c release --product BoGoTiengVietIM
+run_swift_build() {
+    local sdk_override="${1:-}"
+    if [[ -n "$sdk_override" ]]; then
+        SDKROOT="$sdk_override" swift build -c release --product BoGoTiengViet &&
+        SDKROOT="$sdk_override" swift build -c release --product BoGoTiengVietIM
+    else
+        swift build -c release --product BoGoTiengViet &&
+        swift build -c release --product BoGoTiengVietIM
+    fi
+}
 
-BIN_DIR="$(swift build -c release --show-bin-path)"
+ACTIVE_SDK=""
+if ! run_swift_build ""; then
+    if [[ "$DEV_DIR" == "/Library/Developer/CommandLineTools" ]]; then
+        FALLBACK_SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk 2>/dev/null | sort -V | tail -n 1 || true)"
+        if [[ -n "$FALLBACK_SDK" && -d "$FALLBACK_SDK" ]]; then
+            echo "==> Retrying Swift build with fallback SDK: $FALLBACK_SDK"
+            rm -rf "$ROOT_DIR/.build"
+            ACTIVE_SDK="$FALLBACK_SDK"
+            run_swift_build "$ACTIVE_SDK"
+        else
+            exit 1
+        fi
+    else
+        exit 1
+    fi
+fi
+
+if [[ -n "$ACTIVE_SDK" ]]; then
+    BIN_DIR="$(SDKROOT="$ACTIVE_SDK" swift build -c release --show-bin-path)"
+else
+    BIN_DIR="$(swift build -c release --show-bin-path)"
+fi
+
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
+
+bundle_swift_compat_rpaths() {
+    local bin="$1"
+    local frameworks_dir="$2"
+
+    local needed_dylibs
+    needed_dylibs="$(otool -L "$bin" 2>/dev/null | awk '/@rpath\/libswiftCompatibility/ {print $1}' || true)"
+    if [[ -n "$needed_dylibs" ]]; then
+        mkdir -p "$frameworks_dir"
+        while IFS= read -r dep; do
+            local dylib_name
+            dylib_name="$(basename "$dep")"
+            local found_dylib=""
+            if [[ -n "$DEV_DIR" ]]; then
+                found_dylib="$(find "$DEV_DIR/usr/lib" -name "$dylib_name" 2>/dev/null | head -n 1 || true)"
+            fi
+            if [[ -n "$found_dylib" && -f "$found_dylib" ]]; then
+                cp -f "$found_dylib" "$frameworks_dir/$dylib_name"
+            fi
+        done <<< "$needed_dylibs"
+    fi
+
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "$bin" 2>/dev/null || true
+    install_name_tool -add_rpath "/usr/lib/swift" "$bin" 2>/dev/null || true
+}
 
 package_app() {
     local name="$1"
@@ -46,6 +101,7 @@ package_app() {
     mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
     cp "$bin_path" "$app_dir/Contents/MacOS/$name"
     chmod +x "$app_dir/Contents/MacOS/$name"
+    bundle_swift_compat_rpaths "$app_dir/Contents/MacOS/$name" "$app_dir/Contents/Frameworks"
     cp "$plist_src" "$app_dir/Contents/Info.plist"
     printf "APPL????" > "$app_dir/Contents/PkgInfo"
 }

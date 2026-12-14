@@ -3,17 +3,50 @@ import AppKit
 import ServiceManagement
 import BoGoShared
 
+public final class SettingsViewModel: ObservableObject {
+    @Published public var axTrusted: Bool = AccessibilityHelper.isAccessibilityTrusted(prompt: false)
+    @Published public var launchAtLogin: Bool = false
+    @Published public var newBundleID: String = ""
+    @Published public var installMessage: String? = nil
+    public let playgroundModel = PlaygroundViewModel()
+
+    public init() {
+        if #available(macOS 13.0, *) {
+            self.launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        }
+    }
+
+    public func refreshStatus() {
+        axTrusted = AccessibilityHelper.isAccessibilityTrusted(prompt: false)
+        if #available(macOS 13.0, *) {
+            launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        }
+    }
+
+    public func setLaunchAtLogin(_ enabled: Bool) {
+        if #available(macOS 13.0, *) {
+            do {
+                if enabled {
+                    try SMAppService.mainApp.register()
+                } else {
+                    try SMAppService.mainApp.unregister()
+                }
+            } catch {
+                // Keep UI synchronized with actual system registration state
+            }
+            launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        }
+    }
+}
+
 public struct SettingsView: View {
     @ObservedObject var settings: BoGoSettings
+    @ObservedObject var viewModel: SettingsViewModel
     let tapManager: EventTapManager
 
-    @State private var axTrusted = AccessibilityHelper.isAccessibilityTrusted(prompt: false)
-    @State private var launchAtLogin = false
-    @State private var newBundleID = ""
-    @State private var installMessage: String?
-
-    public init(settings: BoGoSettings, tapManager: EventTapManager) {
+    public init(settings: BoGoSettings, viewModel: SettingsViewModel, tapManager: EventTapManager) {
         self.settings = settings
+        self.viewModel = viewModel
         self.tapManager = tapManager
     }
 
@@ -34,17 +67,14 @@ public struct SettingsView: View {
                     Label("Apps & Fixes", systemImage: "macwindow")
                 }
 
-            LivePlaygroundView(settings: settings)
+            LivePlaygroundView(settings: settings, model: viewModel.playgroundModel)
                 .tabItem {
                     Label("Playground", systemImage: "text.cursor")
                 }
         }
         .frame(width: 640, height: 470)
         .onAppear {
-            axTrusted = AccessibilityHelper.isAccessibilityTrusted(prompt: false)
-            if #available(macOS 13.0, *) {
-                launchAtLogin = (SMAppService.mainApp.status == .enabled)
-            }
+            viewModel.refreshStatus()
         }
     }
 
@@ -52,24 +82,24 @@ public struct SettingsView: View {
         Form {
             Section("Permissions & Engine") {
                 HStack {
-                    Image(systemName: axTrusted ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                        .foregroundColor(axTrusted ? .green : .orange)
+                    Image(systemName: viewModel.axTrusted ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                        .foregroundColor(viewModel.axTrusted ? .green : .orange)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(axTrusted ? "Accessibility Granted" : "Accessibility Permission Required")
+                        Text(viewModel.axTrusted ? "Accessibility Granted" : "Accessibility Permission Required")
                             .font(.headline)
-                        Text(axTrusted
+                        Text(viewModel.axTrusted
                              ? "Global CGEventTap is active across all macOS apps with zero underline."
                              : "Needed for global keyboard interception outside this window.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
                     Spacer()
-                    if !axTrusted {
+                    if !viewModel.axTrusted {
                         Button("Grant Access") {
                             _ = AccessibilityHelper.isAccessibilityTrusted(prompt: true)
                             _ = tapManager.start()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                                axTrusted = AccessibilityHelper.isAccessibilityTrusted(prompt: false)
+                                viewModel.refreshStatus()
                             }
                         }
                         .buttonStyle(.borderedProminent)
@@ -87,18 +117,10 @@ public struct SettingsView: View {
                 }
 
                 if #available(macOS 13.0, *) {
-                    Toggle("Launch at Login", isOn: $launchAtLogin)
-                        .onChange(of: launchAtLogin) { newValue in
-                            do {
-                                if newValue {
-                                    try SMAppService.mainApp.register()
-                                } else {
-                                    try SMAppService.mainApp.unregister()
-                                }
-                            } catch {
-                                launchAtLogin = (SMAppService.mainApp.status == .enabled)
-                            }
-                        }
+                    Toggle("Launch at Login", isOn: Binding<Bool>(
+                        get: { viewModel.launchAtLogin },
+                        set: { newValue in viewModel.setLaunchAtLogin(newValue) }
+                    ))
                 }
             }
 
@@ -111,7 +133,7 @@ public struct SettingsView: View {
                         Button("Install BoGoTiengVietIM...") {
                             installIMKitBundle()
                         }
-                        if let installMessage {
+                        if let installMessage = viewModel.installMessage {
                             Text(installMessage)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
@@ -192,12 +214,12 @@ public struct SettingsView: View {
 
             Section("Excluded Apps (Always English / Raw)") {
                 HStack {
-                    TextField("Bundle ID (e.g. com.riotgames.LeagueofLegends)", text: $newBundleID)
+                    TextField("Bundle ID (e.g. com.riotgames.LeagueofLegends)", text: $viewModel.newBundleID)
                     Button("Add") {
-                        let trimmed = newBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let trimmed = viewModel.newBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !trimmed.isEmpty {
                             settings.excludedBundleIDs.insert(trimmed)
-                            newBundleID = ""
+                            viewModel.newBundleID = ""
                         }
                     }
                 }
@@ -232,7 +254,7 @@ public struct SettingsView: View {
             appDir.appendingPathComponent("BoGoTiengVietIM.app")
         ]
         guard let src = candidates.first(where: { fm.fileExists(atPath: $0.path) }) else {
-            installMessage = "Run ./scripts/install-macos.sh to build & install BoGoTiengVietIM.app."
+            viewModel.installMessage = "Run ./scripts/install-macos.sh to build & install BoGoTiengVietIM.app."
             return
         }
         let destDir = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Input Methods")
@@ -243,9 +265,9 @@ public struct SettingsView: View {
                 try fm.removeItem(at: dest)
             }
             try fm.copyItem(at: src, to: dest)
-            installMessage = "Installed to ~/Library/Input Methods/. Re-login and add in System Settings → Keyboard → Input Sources."
+            viewModel.installMessage = "Installed to ~/Library/Input Methods/. Re-login and add in System Settings → Keyboard → Input Sources."
         } catch {
-            installMessage = "Install failed: \(error.localizedDescription)"
+            viewModel.installMessage = "Install failed: \(error.localizedDescription)"
         }
     }
 }

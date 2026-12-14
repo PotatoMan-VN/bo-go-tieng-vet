@@ -4,6 +4,7 @@ import BoGoShared
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = BoGoSettings.shared
+    private let settingsViewModel = SettingsViewModel()
     private lazy var tapManager = EventTapManager(settings: settings)
     private var statusBarController: StatusBarController?
     private var settingsWindow: NSWindow?
@@ -31,7 +32,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showSettingsWindow() {
         if settingsWindow == nil {
-            let view = SettingsView(settings: settings, tapManager: tapManager)
+            let view = SettingsView(
+                settings: settings,
+                viewModel: settingsViewModel,
+                tapManager: tapManager
+            )
             let hosting = NSHostingView(rootView: view)
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 640, height: 470),
@@ -47,17 +52,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         settingsWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-}
-
-@main
-struct BoGoMenuBarApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-
-    var body: some Scene {
-        Settings {
-            EmptyView()
+        if #available(macOS 14.0, *) {
+            NSApp.activate()
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
         }
     }
 }
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()
