@@ -36,7 +36,7 @@ run_swift_build() {
 ACTIVE_SDK=""
 if ! run_swift_build ""; then
     if [[ "$DEV_DIR" == "/Library/Developer/CommandLineTools" ]]; then
-        FALLBACK_SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk 2>/dev/null | sort -V | tail -n 1 || true)"
+        FALLBACK_SDK="$(find /Library/Developer/CommandLineTools/SDKs -maxdepth 1 -name 'MacOSX*.sdk' ! -name 'MacOSX27*.sdk' ! -name 'MacOSX.sdk' 2>/dev/null | sort -V | tail -n 1 || true)"
         if [[ -n "$FALLBACK_SDK" && -d "$FALLBACK_SDK" ]]; then
             echo "==> Retrying Swift build with fallback SDK: $FALLBACK_SDK"
             rm -rf "$ROOT_DIR/.build"

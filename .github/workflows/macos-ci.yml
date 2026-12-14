@@ -16,6 +16,8 @@ jobs:
 
   macos-build:
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Build & Package macOS Apps
@@ -31,3 +33,15 @@ jobs:
           path: |
             dist/BoGoTiengViet-macOS.zip
             dist/BoGoTiengVietIM-macOS.zip
+      - name: Publish Latest macOS Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 dist/BoGoTiengViet-macOS.zip dist/BoGoTiengVietIM-macOS.zip --clobber
+          else
+            gh release create v1.0.0 dist/BoGoTiengViet-macOS.zip dist/BoGoTiengVietIM-macOS.zip \
+              --title "BoGoTiengViet v1.0.0 (macOS)" \
+              --notes "Prebuilt BoGoTiengViet.app (CGEventTap Menu Bar) and BoGoTiengVietIM.app (InputMethodKit) bundles for macOS."
+          fi
